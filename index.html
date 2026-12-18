@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شفاء ذكي — المساعد الطبي الذكي لتحليل الأعراض والصور الطبية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .gradient-hero {
+      background: linear-gradient(135deg, #0f2c59 0%, #164e63 55%, #0d9488 100%);
+    }
+    .tab-active {
+      background-color: #0d9488;
+      color: #ffffff;
+    }
+    .card-hover {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(15, 44, 89, 0.12);
+    }
+    @keyframes scanLine {
+      0% { top: 8%; }
+      50% { top: 86%; }
+      100% { top: 8%; }
+    }
+    .scan-bar {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #2dd4bf, #ffffff, #2dd4bf, transparent);
+      box-shadow: 0 0 14px #2dd4bf;
+      animation: scanLine 2.2s ease-in-out infinite;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="gradient-hero text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/25">
+          <i data-lucide="activity" class="w-6 h-6 text-teal-200"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold leading-tight">شفاء ذكي</h1>
+          <p class="text-xs text-teal-100/90">المساعد الطبي الذكي لتحليل الأعراض والصور الطبية المبدئية</p>
+        </div>
+      </div>
+
+      <div id="headerAuthControls" class="flex flex-wrap items-center gap-2 hidden">
+        <div class="bg-white/15 border border-white/25 rounded-xl px-3 py-1.5 text-xs font-semibold flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-teal-200"></i>
+          <span id="currentUserBadge">—</span>
+        </div>
+        <button id="resetDemoBtn" type="button" title="إعادة تعيين البيانات التجريبية" class="bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">إعادة ضبط</span>
+        </button>
+        <button id="logoutBtn" type="button" class="bg-rose-500/80 hover:bg-rose-600 border border-rose-300/40 rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>تسجيل الخروج</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Medical Disclaimer Strip -->
+  <div class="bg-amber-50 border-b border-amber-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 text-xs sm:text-sm text-amber-900">
+      <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0"></i>
+      <span><strong>تنبيه طبي مهم:</strong> هذا النظام نموذج أكاديمي إرشادي لفرز الأعراض والفحص المبدئي فقط، ولا يُغني بأي حال عن استشارة أو تشخيص الطبيب المختص. في حالات الطوارئ توجّه لأقرب مستشفى فوراً.</span>
+    </div>
+  </div>
+
+  <!-- Sub Navigation -->
+  <nav id="subNavBar" class="bg-white border-b border-slate-200 hidden">
+    <div id="subNavContainer" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 overflow-x-auto scrollbar-thin"></div>
+  </nav>
+
+  <!-- Main Content -->
+  <main id="appMain" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6"></main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-300 text-xs py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2">
+      <span>شفاء ذكي — مشروع تخرج: المساعد الطبي الذكي لتحليل الأعراض والصور الطبية المبدئية</span>
+    </div>
+  </footer>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Modal -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6"></div>
+  </div>
+
+  <script>
+
+    // ---------- Secure Demo Authentication (SHA-256 + Lockout + RBAC) ----------
+    const ROLE_LABELS = {
+      patient: 'المريض / المستخدم',
+      doctor: 'الطبيب المراجع',
+      radiologist: 'محلل الصور الطبية',
+      admin: 'مدير النظام'
+    };
+
+    const DEFAULT_USERS = [
+      { name: 'عبدالرحمن الليبي', email: 'patient@shifa.ly', pass: 'Patient@123', role: 'patient', status: 'approved', createdAt: '2026-12-10 09:15' },
+      { name: 'د. طارق المزوغي', email: 'doctor@shifa.ly', pass: 'Doctor@123', role: 'doctor', status: 'approved', createdAt: '2026-12-10 09:20' },
+      { name: 'أ. هدى العبيدي', email: 'radio@shifa.ly', pass: 'Radio@123', role: 'radiologist', status: 'approved', createdAt: '2026-12-10 09:30' },
+      { name: 'م. عمر الشريف', email: 'admin@shifa.ly', pass: 'Admin@123', role: 'admin', status: 'approved', createdAt: '2026-12-01 08:00' }
+    ];
+
+    const SEEDED_PENDING_USERS = [
+      { name: 'د. سارة بن علي', email: 's.benali@shifa.ly', pass: 'Doctor@123', role: 'doctor', status: 'pending', createdAt: '2026-12-18 09:45' },
+      { name: 'محمد الفيتوري', email: 'm.fitouri@shifa.ly', pass: 'Patient@123', role: 'patient', status: 'pending', createdAt: '2026-12-18 10:12' }
+    ];
+
+    const STATUS_LABELS = {
+      approved: 'معتمد (نشط)',
+      pending: 'قيد الانتظار',
+      rejected: 'مرفوض',
+      disabled: 'معطّل'
+    };
+
+    function simpleHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'h_' + (h >>> 0).toString(16);
+    }
+
+    async function hashPassword(str) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('shifa_salt:' + str));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) {}
+      return simpleHash('shifa_salt:' + str);
+    }
+
+    function initUsersIfMissing() {
+      if (!state.users || !Array.isArray(state.users) || state.users.length === 0) {
+        state.users = [...DEFAULT_USERS, ...SEEDED_PENDING_USERS].map(u => ({
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          status: u.status || 'approved',
+          createdAt: u.createdAt || '2026-12-18 10:00',
+          passHash: simpleHash('shifa_salt:' + u.pass)
+        }));
+      } else {
+        state.users.forEach(u => {
+          if (!u.status) u.status = 'approved';
+          if (!u.createdAt) u.createdAt = '2026-12-10 09:00';
+        });
+      }
+    }
+
+    let authMode = 'login';
+    let authNotice = null; // { type: 'pending'|'rejected'|'disabled'|'success', text: string }
+    let lockoutTimer = null;
+
+    function renderAuthScreen(main) {
+      const locked = state.lockUntil && Date.now() < state.lockUntil;
+      const secsLeft = locked ? Math.ceil((state.lockUntil - Date.now()) / 1000) : 0;
+
+      main.innerHTML = `
+        <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch py-4">
+          <!-- Login / Signup Form -->
+          <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 flex flex-col justify-center">
+            <div class="flex items-center gap-2 mb-4">
+              <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                <i data-lucide="lock" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-xl font-extrabold text-slate-900">${authMode === 'login' ? 'تسجيل الدخول الآمن' : 'طلب إنشاء حساب جديد'}</h2>
+                <p class="text-xs text-slate-500">بوابة محمية بموافقة المدير والصلاحيات (RBAC)</p>
+              </div>
+            </div>
+
+            <div class="flex rounded-xl bg-slate-100 p-1 mb-5">
+              <button type="button" id="modeLoginBtn" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">تسجيل الدخول</button>
+              <button type="button" id="modeSignupBtn" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${authMode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">حساب جديد</button>
+            </div>
+
+            ${locked ? `
+              <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold mb-4 flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                <span>تم قفل تسجيل الدخول مؤقتاً بعد 3 محاولات فاشلة. يرجى الانتظار ${secsLeft} ثانية.</span>
+              </div>
+            ` : ''}
+
+            ${authNotice ? `
+              <div class="p-3 rounded-xl text-xs font-bold mb-4 flex items-start gap-2 border ${
+                authNotice.type === 'pending' ? 'bg-amber-50 border-amber-200 text-amber-800' :
+                authNotice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+                'bg-rose-50 border-rose-200 text-rose-800'
+              }">
+                <i data-lucide="${authNotice.type === 'pending' ? 'clock' : authNotice.type === 'success' ? 'check-circle-2' : 'ban'}" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                <span>${authNotice.text}</span>
+              </div>
+            ` : ''}
+
+            <form id="authForm" class="space-y-3.5">
+              ${authMode === 'signup' ? `
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل</label>
+                  <input id="authName" type="text" required placeholder="أدخل اسمك الكامل" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">الوظيفة / الدور المطلوب</label>
+                  <select id="authRole" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                    <option value="patient">مريض / مستخدم</option>
+                    <option value="doctor">طبيب مراجع</option>
+                    <option value="radiologist">محلل صور طبية</option>
+                  </select>
+                  <p class="text-[11px] text-amber-700 mt-1">لن يتم تفعيل الحساب إلا بعد موافقة مدير النظام (حساب المدير لا يُطلب من التسجيل العام).</p>
+                </div>
+              ` : ''}
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
+                <input id="authEmail" type="email" required placeholder="name@shifa.ly" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none text-left" dir="ltr" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+                <input id="authPass" type="password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none text-left" dir="ltr" />
+              </div>
+              <button type="submit" ${locked ? 'disabled' : ''} class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-400 text-white text-sm font-bold shadow-md transition">
+                ${authMode === 'login' ? 'دخول آمن إلى المنصة' : 'إرسال طلب الانضمام للمدير'}
+              </button>
+            </form>
+
+            <div class="mt-4 text-[11px] text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="info" class="w-3.5 h-3.5 text-teal-600 shrink-0"></i>
+              <span>كل حساب جديد يُنشأ بحالة «قيد الانتظار» ولا يُسمح بدخوله إلا بعد قبول مدير النظام.</span>
+            </div>
+          </div>
+
+          <!-- Demo Quick-Fill Credentials for Defense -->
+          <div class="gradient-hero text-white rounded-2xl shadow-md p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <h3 class="text-lg font-extrabold mb-1">حسابات تجريبية للعرض أمام اللجنة</h3>
+              <p class="text-xs text-teal-100/90 mb-5">اضغط على أي حساب لتعبئة بياناته تلقائياً، ثم اضغط زر «دخول آمن إلى المنصة».</p>
+              <div class="space-y-2.5">
+                ${DEFAULT_USERS.map(u => `
+                  <button type="button" data-email="${u.email}" data-pass="${u.pass}" class="demo-fill-btn w-full text-right bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl p-3 transition flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-sm font-bold">${ROLE_LABELS[u.role]}</div>
+                      <div class="text-[11px] text-teal-100 font-mono" dir="ltr">${u.email} / ${u.pass}</div>
+                    </div>
+                    <i data-lucide="arrow-left" class="w-4 h-4 text-teal-200 shrink-0"></i>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="mt-6 pt-4 border-t border-white/20 text-[11px] text-teal-100/80">
+              تُطبَّق صلاحيات صارمة (RBAC): لا يمكن للمريض الوصول للوحة الطبيب أو محلل الصور أو مدير النظام.
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modeLoginBtn').addEventListener('click', () => { authMode = 'login'; authNotice = null; render(); });
+      document.getElementById('modeSignupBtn').addEventListener('click', () => { authMode = 'signup'; authNotice = null; render(); });
+
+      main.querySelectorAll('.demo-fill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          authMode = 'login';
+          const emailEl = document.getElementById('authEmail');
+          const passEl = document.getElementById('authPass');
+          if (emailEl && passEl) {
+            emailEl.value = btn.dataset.email;
+            passEl.value = btn.dataset.pass;
+          }
+          showToast('تمت تعبئة بيانات الحساب التجريبي — اضغط دخول', 'info');
+        });
+      });
+
+      document.getElementById('authForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (state.lockUntil && Date.now() < state.lockUntil) return;
+        initUsersIfMissing();
+        const email = document.getElementById('authEmail').value.trim().toLowerCase();
+        const pass = document.getElementById('authPass').value;
+
+        if (authMode === 'signup') {
+          const name = (document.getElementById('authName').value || '').trim();
+          const roleEl = document.getElementById('authRole');
+          const requestedRole = (roleEl && ['patient', 'doctor', 'radiologist'].includes(roleEl.value)) ? roleEl.value : 'patient';
+          if (state.users.some(u => u.email === email)) {
+            showToast('هذا البريد الإلكتروني مسجل مسبقاً', 'error');
+            return;
+          }
+          const now = new Date();
+          const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+          const h = simpleHash('shifa_salt:' + pass);
+          const newUser = {
+            name: name || 'مستخدم جديد',
+            email,
+            role: requestedRole,
+            status: 'pending',
+            createdAt: stamp,
+            passHash: h
+          };
+          state.users.push(newUser);
+          state.failedAttempts = 0;
+          authMode = 'login';
+          authNotice = {
+            type: 'pending',
+            text: `تم إرسال طلب انضمامك بنجاح (${ROLE_LABELS[requestedRole]}). حسابك الآن «قيد الانتظار»، ولا يمكنك تسجيل الدخول إلا بعد موافقة مدير النظام.`
+          };
+          logEvent('العضوية', `طلب انضمام جديد قيد الانتظار: ${newUser.name} (${ROLE_LABELS[requestedRole]}) — ${newUser.email}`);
+          saveState();
+          showToast('تم إرسال الطلب — بانتظار موافقة مدير النظام', 'info');
+          render();
+          return;
+        }
+
+        const user = state.users.find(u => u.email === email);
+        const h = simpleHash('shifa_salt:' + pass);
+        if (!user || user.passHash !== h) {
+          state.failedAttempts = (state.failedAttempts || 0) + 1;
+          logEvent('الأمان', `محاولة دخول فاشلة للحساب: ${email} (محاولة ${state.failedAttempts}/3)`);
+          if (state.failedAttempts >= 3) {
+            state.lockUntil = Date.now() + 30000;
+            state.failedAttempts = 0;
+            showToast('تم قفل الدخول لمدة 30 ثانية بعد 3 محاولات خاطئة', 'error');
+            if (lockoutTimer) clearInterval(lockoutTimer);
+            lockoutTimer = setInterval(() => {
+              if (!state.lockUntil || Date.now() >= state.lockUntil) {
+                clearInterval(lockoutTimer);
+                state.lockUntil = null;
+                saveState();
+              }
+              render();
+            }, 1000);
+          } else {
+            showToast(`بيانات الدخول غير صحيحة (متبقي ${3 - state.failedAttempts} محاولات)`, 'error');
+          }
+          saveState();
+          render();
+          return;
+        }
+
+        if (user.status === 'pending') {
+          authNotice = {
+            type: 'pending',
+            text: 'حسابك قيد مراجعة مدير النظام، يرجى الانتظار حتى تتم الموافقة على انضمامك.'
+          };
+          logEvent('الأمان', `محاولة دخول لحساب قيد الانتظار: ${user.email}`);
+          saveState();
+          showToast('حسابك بانتظار موافقة مدير النظام', 'info');
+          render();
+          return;
+        }
+        if (user.status === 'rejected') {
+          authNotice = {
+            type: 'rejected',
+            text: 'تم رفض طلب انضمامك من قبل مدير النظام. يرجى التواصل مع الإدارة.'
+          };
+          logEvent('الأمان', `محاولة دخول لحساب مرفوض: ${user.email}`);
+          saveState();
+          showToast('تم رفض هذا الطلب مسبقاً', 'error');
+          render();
+          return;
+        }
+        if (user.status === 'disabled') {
+          authNotice = {
+            type: 'disabled',
+            text: 'تم تعطيل هذا الحساب من قبل مدير النظام. لا يمكنك الدخول حالياً.'
+          };
+          logEvent('الأمان', `محاولة دخول لحساب معطّل: ${user.email}`);
+          saveState();
+          showToast('هذا الحساب معطّل', 'error');
+          render();
+          return;
+        }
+
+        authNotice = null;
+        state.failedAttempts = 0;
+        state.lockUntil = null;
+        state.currentUser = { name: user.name, email: user.email, role: user.role };
+        state.role = user.role;
+        state.activeTab = ROLE_TABS[user.role][0].id;
+        logEvent('المصادقة', `تسجيل دخول ناجح: ${user.name} (${ROLE_LABELS[user.role]})`);
+        saveState();
+        showToast(`مرحباً ${user.name}`);
+        render();
+      });
+    }
+
+    // ---------- Data Catalogs ----------
+    const SYMPTOM_CATALOG = [
+      { id: 'fever', label: 'ارتفاع درجة الحرارة (حمى)', system: 'general', urgency: 1, specialties: ['باطنية', 'طب عام'] },
+      { id: 'fatigue', label: 'إرهاق وخمول مستمر', system: 'general', urgency: 0, specialties: ['باطنية', 'طب عام'] },
+      { id: 'weight_loss', label: 'فقدان وزن غير مبرر', system: 'general', urgency: 2, specialties: ['باطنية', 'غدد صماء'] },
+      { id: 'cough', label: 'سعال جاف أو مصحوب ببلغم', system: 'respiratory', urgency: 1, specialties: ['صدرية', 'باطنية'] },
+      { id: 'short_breath', label: 'ضيق في التنفس', system: 'respiratory', urgency: 3, specialties: ['طوارئ', 'صدرية'] },
+      { id: 'sore_throat', label: 'التهاب أو ألم في الحلق', system: 'respiratory', urgency: 0, specialties: ['أنف وأذن وحنجرة'] },
+      { id: 'chest_pain', label: 'ألم أو ضغط في الصدر', system: 'cardiac', urgency: 3, specialties: ['طوارئ', 'قلب وأوعية'] },
+      { id: 'palpitations', label: 'خفقان أو تسارع ضربات القلب', system: 'cardiac', urgency: 2, specialties: ['قلب وأوعية'] },
+      { id: 'dizziness', label: 'دوخة أو عدم اتزان', system: 'cardiac', urgency: 1, specialties: ['قلب وأوعية', 'أعصاب'] },
+      { id: 'headache', label: 'صداع متكرر أو شديد', system: 'neuro', urgency: 1, specialties: ['أعصاب', 'باطنية'] },
+      { id: 'numbness', label: 'تنميل مفاجئ في أحد الأطراف', system: 'neuro', urgency: 3, specialties: ['طوارئ', 'أعصاب'] },
+      { id: 'vision_blur', label: 'تشوّش مفاجئ في الرؤية', system: 'neuro', urgency: 2, specialties: ['عيون', 'أعصاب'] },
+      { id: 'stomach_pain', label: 'ألم في البطن أو المعدة', system: 'digestive', urgency: 1, specialties: ['جهاز هضمي', 'باطنية'] },
+      { id: 'nausea', label: 'غثيان أو قيء متكرر', system: 'digestive', urgency: 1, specialties: ['جهاز هضمي'] },
+      { id: 'diarrhea', label: 'إسهال مستمر', system: 'digestive', urgency: 1, specialties: ['جهاز هضمي', 'باطنية'] },
+      { id: 'rash', label: 'طفح جلدي أو احمرار', system: 'skin', urgency: 0, specialties: ['جلدية'] },
+      { id: 'itching', label: 'حكة جلدية مزمنة', system: 'skin', urgency: 0, specialties: ['جلدية'] },
+      { id: 'joint_pain', label: 'ألم أو تورّم في المفاصل', system: 'general', urgency: 1, specialties: ['عظام ومفاصل', 'روماتيزم'] }
+    ];
+
+    const SYSTEMS = [
+      { id: 'all', label: 'الكل' },
+      { id: 'general', label: 'أعراض عامة' },
+      { id: 'respiratory', label: 'الجهاز التنفسي' },
+      { id: 'cardiac', label: 'القلب والأوعية' },
+      { id: 'neuro', label: 'الأعصاب' },
+      { id: 'digestive', label: 'الجهاز الهضمي' },
+      { id: 'skin', label: 'الجلدية' }
+    ];
+
+    const SAMPLE_SCANS = [
+      {
+        id: 'scan_xray_normal',
+        title: 'أشعة صدر (سليمة - مرجعية)',
+        modality: 'Chest X-Ray (PA)',
+        aiResult: 'لا توجد علامات واضحة لعتامة رئوية',
+        confidence: 0.94,
+        urgency: 'low',
+        color: 'from-slate-800 via-slate-700 to-teal-900',
+        findings: 'حقول الرئة صافية نسبياً، زاوية الحجاب الحاجز طبيعية، ولا توجد مؤشرات ارتشاح مبدئية في هذا الفحص التعليمي.'
+      },
+      {
+        id: 'scan_xray_pneumonia',
+        title: 'أشعة صدر (اشتباه التهاب رئوي)',
+        modality: 'Chest X-Ray (AP)',
+        aiResult: 'اشتباه عتامة في الفص السفلي الأيمن',
+        confidence: 0.87,
+        urgency: 'high',
+        color: 'from-slate-900 via-cyan-950 to-rose-950',
+        findings: 'رُصد نمط كثافة غير طبيعي في الجزء السفلي الأيمن يستدعي مراجعة عاجلة من طبيب الأشعة والطبيب المختص بالصدرية.'
+      },
+      {
+        id: 'scan_skin_lesion',
+        title: 'صورة جلدية (فحص مبدئي)',
+        modality: 'Dermatology Image',
+        aiResult: 'احمرار موضعي يتطلب تقييم طبيب جلدية',
+        confidence: 0.72,
+        urgency: 'medium',
+        color: 'from-amber-900 via-rose-900 to-slate-900',
+        findings: 'التحليل البصري المبدئي يشير إلى تباين لوني موضعي يُنصح بعرضه على مختص جلدية للتحقق السريري.'
+      },
+      {
+        id: 'scan_mri_brain',
+        title: 'رنين مغناطيسي للدماغ (متابعة)',
+        modality: 'Brain MRI (T2)',
+        aiResult: 'نطاق طبيعي — يوصى بتأكيد المختص',
+        confidence: 0.91,
+        urgency: 'low',
+        color: 'from-indigo-950 via-slate-900 to-teal-950',
+        findings: 'لم يرصد النموذج المبدئي تغيرات حادة، وتبقى القراءة النهائية مسؤولية طبيب الأشعة.'
+      }
+    ];
+
+    const STORAGE_KEY = 'shifa_ai_state_v1';
+
+    function getDefaultState() {
+      return {
+        currentUser: null,
+        failedAttempts: 0,
+        lockUntil: null,
+        role: 'patient',
+        activeTab: 'triage',
+        selectedSystem: 'all',
+        selectedSymptoms: [],
+        urgencyFilter: 'all',
+        confidenceThreshold: 80,
+        lastTriageResult: null,
+        selectedSampleScanId: 'scan_xray_normal',
+        uploadedImagePreview: null,
+        uploadedImageName: null,
+        lastScanResult: null,
+        cases: [
+          {
+            id: 'TRG-1041',
+            patientName: 'سالم الورفلي',
+            age: 48,
+            gender: 'ذكر',
+            duration: 'منذ يومين',
+            severity: 8,
+            symptoms: ['ألم أو ضغط في الصدر', 'ضيق في التنفس'],
+            suggestedSpecialty: 'طوارئ',
+            urgency: 'high',
+            confidence: 0.93,
+            status: 'pending',
+            doctorNote: '',
+            createdAt: '2026-12-18 09:10'
+          },
+          {
+            id: 'TRG-1040',
+            patientName: 'مريم الفيتوري',
+            age: 29,
+            gender: 'أنثى',
+            duration: 'منذ 5 أيام',
+            severity: 5,
+            symptoms: ['صداع متكرر أو شديد', 'دوخة أو عدم اتزان'],
+            suggestedSpecialty: 'أعصاب',
+            urgency: 'medium',
+            confidence: 0.84,
+            status: 'pending',
+            doctorNote: '',
+            createdAt: '2026-12-18 08:45'
+          },
+          {
+            id: 'TRG-1039',
+            patientName: 'أحمد العماري',
+            age: 34,
+            gender: 'ذكر',
+            duration: 'منذ أسبوع',
+            severity: 3,
+            symptoms: ['طفح جلدي أو احمرار', 'حكة جلدية مزمنة'],
+            suggestedSpecialty: 'جلدية',
+            urgency: 'low',
+            confidence: 0.89,
+            status: 'reviewed',
+            doctorNote: 'حالة مستقرة، يُنصح بحجز موعد في عيادة الجلدية خلال الأسبوع القادم.',
+            createdAt: '2026-12-17 19:20'
+          },
+          {
+            id: 'TRG-1038',
+            patientName: 'فاطمة الدرسي',
+            age: 41,
+            gender: 'أنثى',
+            duration: 'منذ 3 أيام',
+            severity: 6,
+            symptoms: ['سعال جاف أو مصحوب ببلغم', 'ارتفاع درجة الحرارة (حمى)'],
+            suggestedSpecialty: 'صدرية',
+            urgency: 'medium',
+            confidence: 0.86,
+            status: 'reviewed',
+            doctorNote: 'مراجعة طبيب صدرية وإجراء فحص أشعة صدر إذا استمرت الحرارة.',
+            createdAt: '2026-12-17 16:05'
+          },
+          {
+            id: 'TRG-1037',
+            patientName: 'خالد الترهوني',
+            age: 52,
+            gender: 'ذكر',
+            duration: 'منذ 4 أيام',
+            severity: 5,
+            symptoms: ['ألم في البطن أو المعدة', 'غثيان أو قيء متكرر'],
+            suggestedSpecialty: 'جهاز هضمي',
+            urgency: 'medium',
+            confidence: 0.82,
+            status: 'reviewed',
+            doctorNote: 'إجراء تحاليل أولية ومراجعة عيادة الجهاز الهضمي.',
+            createdAt: '2026-12-17 12:30'
+          }
+        ],
+        scans: [
+          {
+            id: 'IMG-204',
+            patientName: 'فاطمة الدرسي',
+            modality: 'Chest X-Ray (AP)',
+            aiResult: 'اشتباه عتامة في الفص السفلي الأيمن',
+            confidence: 0.87,
+            urgency: 'high',
+            status: 'pending',
+            radiologistNote: '',
+            createdAt: '2026-12-18 09:00'
+          },
+          {
+            id: 'IMG-203',
+            patientName: 'أحمد العماري',
+            modality: 'Dermatology Image',
+            aiResult: 'احمرار موضعي يتطلب تقييم طبيب جلدية',
+            confidence: 0.72,
+            urgency: 'medium',
+            status: 'pending',
+            radiologistNote: '',
+            createdAt: '2026-12-17 20:15'
+          },
+          {
+            id: 'IMG-202',
+            patientName: 'نور الهدى بن علي',
+            modality: 'Chest X-Ray (PA)',
+            aiResult: 'لا توجد علامات واضحة لعتامة رئوية',
+            confidence: 0.94,
+            urgency: 'low',
+            status: 'confirmed',
+            radiologistNote: 'متوافق مع الفحص البصري، النتيجة سليمة مبدئياً.',
+            createdAt: '2026-12-17 14:40'
+          }
+        ],
+        auditLog: [
+          { time: '09:10', actor: 'النظام الذكي', action: 'تم إنشاء وتصنيف حالة الفرز TRG-1041 بمستوى طارئ' },
+          { time: '09:00', actor: 'وحدة الصور الطبية', action: 'تحليل مبدئي لصورة IMG-204 بنسبة ثقة 87%' },
+          { time: '08:45', actor: 'النظام الذكي', action: 'تم إنشاء حالة الفرز TRG-1040 وتوجيهها لتخصص أعصاب' }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let charts = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...getDefaultState(), ...parsed };
+        }
+      } catch (e) {}
+      return getDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function logEvent(actor, action) {
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 5);
+      state.auditLog.unshift({ time, actor, action });
+      if (state.auditLog.length > 20) state.auditLog.pop();
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-teal-700 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 transition-opacity duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modalOverlay');
+      const box = document.getElementById('modalBox');
+      box.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function urgencyBadge(level) {
+      if (level === 'high') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">طارئ / عاجل</span>';
+      if (level === 'medium') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">متوسط</span>';
+      return '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">عادي</span>';
+    }
+
+    function statusBadge(status) {
+      if (status === 'reviewed' || status === 'confirmed') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800">تمت المراجعة</span>';
+      }
+      if (status === 'flagged') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">محال للمختص</span>';
+      }
+      return '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">قيد المراجعة</span>';
+    }
+
+    // ---------- Navigation Config ----------
+    const ROLE_TABS = {
+      patient: [
+        { id: 'triage', label: 'تحليل الأعراض الذكي', icon: 'stethoscope' },
+        { id: 'imaging', label: 'فحص الصور الطبية', icon: 'scan' },
+        { id: 'history', label: 'سجلي الصحي', icon: 'clipboard-list' }
+      ],
+      doctor: [
+        { id: 'queue', label: 'قائمة حالات الفرز', icon: 'users' }
+      ],
+      radiologist: [
+        { id: 'scans', label: 'مراجعة الصور الطبية', icon: 'image' }
+      ],
+      admin: [
+        { id: 'dashboard', label: 'لوحة الإحصائيات والمؤشرات', icon: 'bar-chart-3' },
+        { id: 'models', label: 'تقييم النماذج والبيانات', icon: 'cpu' },
+        { id: 'audit', label: 'المستخدمون والصلاحيات', icon: 'shield-check' }
+      ]
+    };
+
+    function renderSubNav() {
+      const container = document.getElementById('subNavContainer');
+      const tabs = ROLE_TABS[state.role] || [];
+      if (!tabs.some(t => t.id === state.activeTab)) {
+        state.activeTab = tabs[0].id;
+      }
+      container.innerHTML = tabs.map(t => `
+        <button type="button" data-tab="${t.id}" class="nav-tab-btn px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition ${state.activeTab === t.id ? 'tab-active shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+          <i data-lucide="${t.icon}" class="w-4 h-4"></i>
+          <span>${t.label}</span>
+        </button>
+      `).join('');
+      container.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          render();
+        });
+      });
+    }
+
+    function destroyCharts() {
+      charts.forEach(c => { try { c.destroy(); } catch (e) {} });
+      charts = [];
+    }
+
+    function render() {
+      destroyCharts();
+      initUsersIfMissing();
+      const main = document.getElementById('appMain');
+      const authCtrl = document.getElementById('headerAuthControls');
+      const subNavBar = document.getElementById('subNavBar');
+      if (!state.currentUser) {
+        authCtrl.classList.add('hidden');
+        subNavBar.classList.add('hidden');
+        renderAuthScreen(main);
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+      state.role = state.currentUser.role;
+      authCtrl.classList.remove('hidden');
+      subNavBar.classList.remove('hidden');
+      document.getElementById('currentUserBadge').textContent = `${state.currentUser.name} (${ROLE_LABELS[state.role]})`;
+      renderSubNav();
+
+      if (state.role === 'patient') {
+        if (state.activeTab === 'triage') renderPatientTriage(main);
+        else if (state.activeTab === 'imaging') renderPatientImaging(main);
+        else renderPatientHistory(main);
+      } else if (state.role === 'doctor') {
+        renderDoctorQueue(main);
+      } else if (state.role === 'radiologist') {
+        renderRadiologistView(main);
+      } else {
+        if (state.activeTab === 'dashboard') renderAdminDashboard(main);
+        else if (state.activeTab === 'models') renderAdminModels(main);
+        else renderAdminAudit(main);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ---------- Patient: Symptom Triage ----------
+    function renderPatientTriage(main) {
+      const filteredSymptoms = state.selectedSystem === 'all'
+        ? SYMPTOM_CATALOG
+        : SYMPTOM_CATALOG.filter(s => s.system === state.selectedSystem);
+
+      const result = state.lastTriageResult;
+
+      main.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Form Column -->
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-xl font-extrabold text-slate-900">فحص وتحليل الأعراض المبدئي</h2>
+                <p class="text-sm text-slate-500">أدخل البيانات الأساسية واختر الأعراض التي تشعر بها للحصول على توجيه مبدئي.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">نموذج فرز ذكي</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">اسم المريض</label>
+                <input id="pName" type="text" value="عبدالرحمن الليبي" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">العمر</label>
+                <input id="pAge" type="number" min="1" max="120" value="28" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">الجنس</label>
+                <select id="pGender" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                  <option value="ذكر">ذكر</option>
+                  <option value="أنثى">أنثى</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">مدة الأعراض</label>
+                <select id="pDuration" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                  <option value="أقل من 24 ساعة">أقل من 24 ساعة</option>
+                  <option value="منذ يومين إلى 3 أيام" selected>منذ يومين إلى 3 أيام</option>
+                  <option value="منذ أسبوع">منذ أسبوع</option>
+                  <option value="أكثر من أسبوعين">أكثر من أسبوعين</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Body System Filter -->
+            <div class="mb-3">
+              <div class="flex flex-wrap gap-1.5">
+                ${SYSTEMS.map(sys => `
+                  <button type="button" data-sys="${sys.id}" class="sys-filter-btn px-3 py-1 rounded-full text-xs font-bold transition ${state.selectedSystem === sys.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${sys.label}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Symptoms Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
+              ${filteredSymptoms.map(sym => {
+                const active = state.selectedSymptoms.includes(sym.id);
+                return `
+                  <button type="button" data-sym="${sym.id}" class="sym-btn text-right p-3 rounded-xl border text-sm font-semibold flex items-center justify-between gap-2 transition ${active ? 'bg-teal-50 border-teal-500 text-teal-900 shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:border-teal-300'}">
+                    <span>${sym.label}</span>
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center ${active ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-400'}">
+                      <i data-lucide="${active ? 'check' : 'plus'}" class="w-3.5 h-3.5"></i>
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Severity Slider -->
+            <div class="bg-slate-50 rounded-xl p-4 mb-5 border border-slate-200">
+              <div class="flex items-center justify-between mb-1">
+                <label for="pSeverity" class="text-sm font-bold text-slate-700">تقييم شدة الأعراض (من 1 إلى 10)</label>
+                <span id="severityVal" class="text-sm font-extrabold text-teal-700 bg-white px-2.5 py-0.5 rounded-lg border border-teal-200">5 / 10</span>
+              </div>
+              <input id="pSeverity" type="range" min="1" max="10" value="5" class="w-full accent-teal-600 cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                <span>خفيفة</span><span>متوسطة</span><span>شديدة جداً</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-slate-500 font-semibold">
+                الأعراض المختارة: <span class="text-slate-900 font-extrabold">${state.selectedSymptoms.length}</span>
+              </div>
+              <div class="flex gap-2">
+                <button id="clearSymptomsBtn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-50 transition">مسح الاختيارات</button>
+                <button id="analyzeTriageBtn" type="button" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-md flex items-center gap-2 transition">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span>تحليل الأعراض الآن</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Result Panel -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col">
+            <h3 class="text-lg font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+              <i data-lucide="file-heart" class="w-5 h-5 text-teal-600"></i>
+              <span>نتيجة التقييم المبدئي</span>
+            </h3>
+            ${result ? `
+              <div class="space-y-4 flex-1">
+                <div class="p-4 rounded-xl border ${result.urgency === 'high' ? 'bg-rose-50 border-rose-200' : result.urgency === 'medium' ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-600">مستوى الإلحاح</span>
+                    ${urgencyBadge(result.urgency)}
+                  </div>
+                  <div class="text-lg font-extrabold text-slate-900">التخصص المقترح: ${result.suggestedSpecialty}</div>
+                  <div class="mt-2">
+                    <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                      <span>مؤشر ثقة النموذج</span>
+                      <span>${Math.round(result.confidence * 100)}%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-white/80 overflow-hidden">
+                      <div class="h-full rounded-full ${result.urgency === 'high' ? 'bg-rose-600' : 'bg-teal-600'}" style="width:${Math.round(result.confidence * 100)}%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                ${result.urgency === 'high' ? `
+                  <div class="p-3 rounded-xl bg-rose-600 text-white text-xs font-bold flex items-start gap-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span>تم رصد أعراض تحذيرية! يُنصح بعدم الانتظار والتوجه فوراً لأقرب قسم طوارئ.</span>
+                  </div>
+                ` : ''}
+
+                <div>
+                  <div class="text-xs font-bold text-slate-500 mb-1.5">التوصية الإرشادية:</div>
+                  <p class="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">${result.advice}</p>
+                </div>
+
+                <div>
+                  <div class="text-xs font-bold text-slate-500 mb-1.5">الأعراض المسجّلة (${result.id}):</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${result.symptoms.map(s => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">${s}</span>`).join('')}
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-600"></i>
+                  <span>تم حفظ الحالة وإرسالها لقائمة الطبيب المراجع تلقائياً.</span>
+                </div>
+              </div>
+            ` : `
+              <div class="flex-1 flex flex-col items-center justify-center text-center py-10 text-slate-400">
+                <i data-lucide="activity" class="w-12 h-12 mb-3 text-slate-300"></i>
+                <p class="text-sm font-semibold text-slate-600">لم يتم إجراء تحليل بعد</p>
+                <p class="text-xs mt-1">اختر عرضاً واحداً أو أكثر من القائمة ثم اضغط «تحليل الأعراض الآن».</p>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('.sys-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedSystem = btn.dataset.sys;
+          render();
+        });
+      });
+
+      main.querySelectorAll('.sym-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.sym;
+          if (state.selectedSymptoms.includes(id)) {
+            state.selectedSymptoms = state.selectedSymptoms.filter(x => x !== id);
+          } else {
+            state.selectedSymptoms.push(id);
+          }
+          render();
+        });
+      });
+
+      const sevInput = document.getElementById('pSeverity');
+      const sevVal = document.getElementById('severityVal');
+      sevInput.addEventListener('input', () => {
+        sevVal.textContent = `${sevInput.value} / 10`;
+      });
+
+      document.getElementById('clearSymptomsBtn').addEventListener('click', () => {
+        state.selectedSymptoms = [];
+        state.lastTriageResult = null;
+        saveState();
+        render();
+      });
+
+      document.getElementById('analyzeTriageBtn').addEventListener('click', () => {
+        if (state.selectedSymptoms.length === 0) {
+          showToast('يرجى اختيار عرض واحد على الأقل قبل التحليل', 'error');
+          return;
+        }
+        const name = document.getElementById('pName').value.trim() || 'مستخدم';
+        const age = Math.max(1, parseInt(document.getElementById('pAge').value, 10) || 28);
+        const gender = document.getElementById('pGender').value;
+        const duration = document.getElementById('pDuration').value;
+        const severity = parseInt(sevInput.value, 10) || 5;
+
+        const chosen = state.selectedSymptoms.map(id => SYMPTOM_CATALOG.find(s => s.id === id)).filter(Boolean);
+        const maxUrgency = Math.max(...chosen.map(s => s.urgency));
+        let urgency = 'low';
+        if (maxUrgency >= 3 || severity >= 8) urgency = 'high';
+        else if (maxUrgency >= 2 || severity >= 5 || chosen.length >= 3) urgency = 'medium';
+
+        const specScores = {};
+        chosen.forEach(s => s.specialties.forEach(sp => {
+          specScores[sp] = (specScores[sp] || 0) + (sp === 'طوارئ' && urgency === 'high' ? 3 : 1);
+        }));
+        const suggestedSpecialty = Object.entries(specScores).sort((a, b) => b[1] - a[1])[0][0];
+        const confidence = Math.min(0.95, 0.72 + chosen.length * 0.04 + (urgency === 'high' ? 0.05 : 0));
+
+        const adviceMap = {
+          high: 'يُوصى بالتوجه الفوري لأقرب قسم طوارئ أو الاتصال بالإسعاف لتقييم الحالة سريرياً دون تأخير.',
+          medium: 'يُنصح بحجز موعد لدى التخصص المقترح خلال 24–48 ساعة مع مراقبة أي تفاقم في الأعراض.',
+          low: 'حالتك تبدو مستقرة مبدئياً؛ يمكنك المتابعة في عيادة التخصص المقترح عند استمرار الأعراض مع الراحة وشرب السوائل.'
+        };
+
+        const id = `TRG-${1042 + state.cases.length}`;
+        const now = new Date();
+        const createdAt = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+
+        const newCase = {
+          id,
+          patientName: name,
+          age,
+          gender,
+          duration,
+          severity,
+          symptoms: chosen.map(c => c.label),
+          suggestedSpecialty,
+          urgency,
+          confidence,
+          status: 'pending',
+          doctorNote: '',
+          createdAt
+        };
+        state.cases.unshift(newCase);
+        state.lastTriageResult = { ...newCase, advice: adviceMap[urgency] };
+        logEvent('المريض / المستخدم', `تم إجراء تحليل أعراض جديد (${id}) وتوجيهه لتخصص ${suggestedSpecialty}`);
+        saveState();
+        showToast(`تم تحليل الأعراض وحفظ الحالة ${id}`);
+        render();
+      });
+    }
+
+    // ---------- Patient: Imaging Screening ----------
+    function renderPatientImaging(main) {
+      const sample = SAMPLE_SCANS.find(s => s.id === state.selectedSampleScanId) || SAMPLE_SCANS[0];
+      const result = state.lastScanResult;
+
+      main.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-xl font-extrabold text-slate-900 mb-1">وحدة الفحص المبدئي للصور الطبية</h2>
+            <p class="text-sm text-slate-500 mb-5">اختر صورة طبية مرجعية أو ارفع صورة من جهازك لمحاكاة التحليل المبدئي بالذكاء الاصطناعي (CNN).</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+              ${SAMPLE_SCANS.map(sc => `
+                <button type="button" data-scan="${sc.id}" class="sample-scan-btn text-right p-3 rounded-xl border transition ${state.selectedSampleScanId === sc.id && !state.uploadedImagePreview ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-200' : 'border-slate-200 hover:border-teal-300'}">
+                  <div class="h-20 rounded-lg bg-gradient-to-br ${sc.color} mb-2 flex items-center justify-center text-white/80">
+                    <i data-lucide="scan-line" class="w-8 h-8"></i>
+                  </div>
+                  <div class="text-sm font-bold text-slate-900">${sc.title}</div>
+                  <div class="text-xs text-slate-500">${sc.modality}</div>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center mb-5 hover:border-teal-400 transition">
+              <input id="scanFileInput" type="file" accept="image/*" class="hidden" />
+              <label for="scanFileInput" class="cursor-pointer flex flex-col items-center gap-1.5">
+                <i data-lucide="upload-cloud" class="w-7 h-7 text-teal-600"></i>
+                <span class="text-sm font-bold text-slate-700">${state.uploadedImageName ? `تم رفع: ${state.uploadedImageName}` : 'أو اضغط هنا لرفع صورة طبية محلية (PNG / JPG)'}</span>
+                <span class="text-xs text-slate-400">تُعالج الصورة محلياً في المتصفح ولا تُرسل لأي خادم خارجي</span>
+              </label>
+            </div>
+
+            <!-- Viewer Frame -->
+            <div class="relative rounded-2xl overflow-hidden bg-gradient-to-br ${sample.color} h-64 flex items-center justify-center mb-5">
+              ${state.uploadedImagePreview
+                ? `<img src="${state.uploadedImagePreview}" alt="صورة طبية مرفوعة" class="max-h-full max-w-full object-contain" />`
+                : `<div class="text-center text-white/90">
+                     <i data-lucide="activity" class="w-16 h-16 mx-auto mb-2 opacity-80"></i>
+                     <div class="text-sm font-bold">${sample.title}</div>
+                     <div class="text-xs text-teal-200">${sample.modality}</div>
+                   </div>`
+              }
+              <div id="scanOverlay" class="scan-bar hidden"></div>
+            </div>
+
+            <div class="flex justify-end">
+              <button id="runScanBtn" type="button" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-2 shadow-md transition">
+                <i data-lucide="scan" class="w-4 h-4"></i>
+                <span>تشغيل الفحص المبدئي</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Scan Result -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <h3 class="text-lg font-extrabold text-slate-900 mb-3">تقرير الفحص المبدئي</h3>
+            ${result ? `
+              <div class="space-y-4">
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-500">${result.modality}</span>
+                    ${urgencyBadge(result.urgency)}
+                  </div>
+                  <div class="text-base font-extrabold text-slate-900 mb-2">${result.aiResult}</div>
+                  <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                    <span>درجة الثقة (Confidence)</span>
+                    <span>${Math.round(result.confidence * 100)}%</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full rounded-full ${result.urgency === 'high' ? 'bg-rose-600' : 'bg-teal-600'}" style="width:${Math.round(result.confidence * 100)}%"></div>
+                  </div>
+                </div>
+                <p class="text-sm text-slate-700 leading-relaxed">${result.findings}</p>
+                <div class="text-xs text-slate-500 border-t border-slate-100 pt-3 flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-600"></i>
+                  <span>أُضيف الفحص (${result.id}) لقائمة محلل الصور الطبية.</span>
+                </div>
+              </div>
+            ` : `
+              <div class="text-center py-12 text-slate-400">
+                <i data-lucide="scan-line" class="w-12 h-12 mx-auto mb-2 text-slate-300"></i>
+                <p class="text-sm font-semibold text-slate-600">جاهز للتحليل</p>
+                <p class="text-xs mt-1">اضغط «تشغيل الفحص المبدئي» لعرض نتيجة النموذج.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('.sample-scan-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedSampleScanId = btn.dataset.scan;
+          state.uploadedImagePreview = null;
+          state.uploadedImageName = null;
+          render();
+        });
+      });
+
+      document.getElementById('scanFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.uploadedImagePreview = reader.result;
+          state.uploadedImageName = file.name;
+          render();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('runScanBtn').addEventListener('click', () => {
+        const overlay = document.getElementById('scanOverlay');
+        overlay.classList.remove('hidden');
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+          const id = `IMG-${205 + state.scans.length}`;
+          const now = new Date();
+          const createdAt = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+          const newScan = {
+            id,
+            patientName: state.uploadedImageName ? `فحص مرفوع (${state.uploadedImageName.slice(0, 18)})` : 'عبدالرحمن الليبي',
+            modality: state.uploadedImageName ? 'Uploaded Medical Image' : sample.modality,
+            aiResult: state.uploadedImageName ? 'تم استخراج السمات المبدئية — يُنصح بتأكيد طبيب الأشعة' : sample.aiResult,
+            confidence: state.uploadedImageName ? 0.79 : sample.confidence,
+            urgency: state.uploadedImageName ? 'medium' : sample.urgency,
+            findings: state.uploadedImageName
+              ? 'خضعت الصورة المرفوعة لمحاكاة التحليل المبدئي وأُرسلت لمحلل الصور الطبية لاستكمال التقييم البشري.'
+              : sample.findings,
+            status: 'pending',
+            radiologistNote: '',
+            createdAt
+          };
+          state.scans.unshift(newScan);
+          state.lastScanResult = newScan;
+          logEvent('وحدة الصور الطبية', `تحليل مبدئي جديد (${id}) بنسبة ثقة ${Math.round(newScan.confidence * 100)}%`);
+          saveState();
+          showToast(`اكتمل الفحص المبدئي (${id})`);
+          render();
+        }, 900);
+      });
+    }
+
+    // ---------- Patient: History ----------
+    function renderPatientHistory(main) {
+      main.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <h2 class="text-xl font-extrabold text-slate-900 mb-4">سجلي الصحي وتحليلاتي السابقة</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead>
+                <tr class="bg-slate-900 text-white">
+                  <th class="p-3 rounded-tr-xl">رقم الحالة</th>
+                  <th class="p-3">التاريخ</th>
+                  <th class="p-3">الأعراض المسجّلة</th>
+                  <th class="p-3">التخصص المقترح</th>
+                  <th class="p-3">الإلحاح</th>
+                  <th class="p-3 rounded-tl-xl">الحالة</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.cases.map(c => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-900">${c.id}</td>
+                    <td class="p-3 text-slate-500 whitespace-nowrap">${c.createdAt}</td>
+                    <td class="p-3 text-slate-700">${c.symptoms.join('، ')}</td>
+                    <td class="p-3 font-semibold text-teal-800">${c.suggestedSpecialty}</td>
+                    <td class="p-3">${urgencyBadge(c.urgency)}</td>
+                    <td class="p-3">${statusBadge(c.status)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- Doctor View ----------
+    function renderDoctorQueue(main) {
+      const list = state.urgencyFilter === 'all'
+        ? state.cases
+        : state.cases.filter(c => c.urgency === state.urgencyFilter);
+
+      main.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900">لوحة الطبيب المراجع — حالات الفرز</h2>
+              <p class="text-sm text-slate-500">مراجعة تقييمات الذكاء الاصطناعي وتأكيد التخصص أو إضافة الملاحظات السريرية.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${[
+                { id: 'all', label: 'الكل' },
+                { id: 'high', label: 'طارئ' },
+                { id: 'medium', label: 'متوسط' },
+                { id: 'low', label: 'عادي' }
+              ].map(f => `
+                <button type="button" data-uf="${f.id}" class="uf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.urgencyFilter === f.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${f.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${list.map(c => `
+              <div class="card-hover rounded-2xl border border-slate-200 p-4 bg-white">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                  <div>
+                    <div class="font-extrabold text-slate-900">${c.patientName} <span class="text-xs text-slate-500 font-semibold">(${c.age} سنة · ${c.gender})</span></div>
+                    <div class="text-xs text-slate-400">${c.id} · ${c.createdAt}</div>
+                  </div>
+                  ${urgencyBadge(c.urgency)}
+                </div>
+                <div class="text-xs text-slate-600 mb-2"><strong>الأعراض:</strong> ${c.symptoms.join('، ')}</div>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
+                  <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 font-bold">التخصص المقترح: ${c.suggestedSpecialty}</span>
+                  ${statusBadge(c.status)}
+                </div>
+                ${c.doctorNote ? `<div class="text-xs bg-slate-50 p-2.5 rounded-lg text-slate-700 mb-3 border border-slate-100"><strong>ملاحظة الطبيب:</strong> ${c.doctorNote}</div>` : ''}
+                <button type="button" data-case="${c.id}" class="review-case-btn w-full py-2 rounded-xl bg-slate-900 hover:bg-teal-700 text-white text-xs font-bold transition">فتح ومراجعة الحالة</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('.uf-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.urgencyFilter = btn.dataset.uf;
+          render();
+        });
+      });
+
+      main.querySelectorAll('.review-case-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.cases.find(x => x.id === btn.dataset.case);
+          if (!item) return;
+          openModal(`
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-extrabold text-slate-900">مراجعة الحالة ${item.id}</h3>
+              <button type="button" id="closeModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-sm bg-slate-50 p-4 rounded-xl mb-4">
+              <div><strong>المريض:</strong> ${item.patientName}</div>
+              <div><strong>العمر/الجنس:</strong> ${item.age} سنة · ${item.gender}</div>
+              <div><strong>المدة:</strong> ${item.duration}</div>
+              <div><strong>الشدة:</strong> ${item.severity} / 10</div>
+              <div class="col-span-2"><strong>الأعراض:</strong> ${item.symptoms.join('، ')}</div>
+            </div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اعتماد أو تعديل التخصص الطبي</label>
+            <input id="modalSpec" type="text" value="${item.suggestedSpecialty}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm mb-3" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات الطبيب والتوجيه النهائي</label>
+            <textarea id="modalNote" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm mb-4" placeholder="اكتب التوصية الطبية...">${item.doctorNote || ''}</textarea>
+            <div class="flex justify-end gap-2">
+              <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-bold">إلغاء</button>
+              <button type="button" id="saveReviewBtn" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold">حفظ واعتماد المراجعة</button>
+            </div>
+          `);
+          document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+          document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+          document.getElementById('saveReviewBtn').addEventListener('click', () => {
+            item.suggestedSpecialty = document.getElementById('modalSpec').value.trim() || item.suggestedSpecialty;
+            item.doctorNote = document.getElementById('modalNote').value.trim() || 'تمت المراجعة والاعتماد.';
+            item.status = 'reviewed';
+            logEvent('الطبيب المراجع', `تم اعتماد مراجعة الحالة ${item.id} (${item.suggestedSpecialty})`);
+            saveState();
+            closeModal();
+            showToast(`تم حفظ مراجعة الحالة ${item.id}`);
+            render();
+          });
+        });
+      });
+    }
+
+    // ---------- Radiologist View ----------
+    function renderRadiologistView(main) {
+      main.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900">بوابة محلل الصور الطبية</h2>
+              <p class="text-sm text-slate-500">مراجعة مخرجات نموذج الرؤية الحاسوبية وضبط عتبة الثقة للتنبيهات التلقائية.</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 min-w-[230px]">
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span>عتبة الثقة المطلوبة</span>
+                <span class="text-teal-700">${state.confidenceThreshold}%</span>
+              </div>
+              <input id="confSlider" type="range" min="50" max="95" value="${state.confidenceThreshold}" class="w-full accent-teal-600" />
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${state.scans.map(sc => {
+              const pct = Math.round(sc.confidence * 100);
+              const below = pct < state.confidenceThreshold;
+              return `
+                <div class="p-4 rounded-2xl border ${below ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200 bg-white'} flex flex-wrap items-center justify-between gap-4">
+                  <div class="flex-1 min-w-[240px]">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="font-extrabold text-slate-900">${sc.id}</span>
+                      <span class="text-xs text-slate-500">${sc.modality}</span>
+                      ${urgencyBadge(sc.urgency)}
+                      ${statusBadge(sc.status)}
+                      ${below ? '<span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[11px] font-bold">دون عتبة الثقة — مراجعة دقيقة</span>' : ''}
+                    </div>
+                    <div class="text-sm font-bold text-slate-800">${sc.aiResult}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">المريض: ${sc.patientName} · الثقة: <strong>${pct}%</strong> · ${sc.createdAt}</div>
+                    ${sc.radiologistNote ? `<div class="text-xs text-teal-800 mt-1.5 font-semibold">تقرير المحلل: ${sc.radiologistNote}</div>` : ''}
+                  </div>
+                  <div class="flex gap-2">
+                    <button type="button" data-sc="${sc.id}" data-act="confirmed" class="scan-act-btn px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">تأكيد النتيجة</button>
+                    <button type="button" data-sc="${sc.id}" data-act="flagged" class="scan-act-btn px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">إحالة لمختص</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('confSlider').addEventListener('input', (e) => {
+        state.confidenceThreshold = parseInt(e.target.value, 10);
+        saveState();
+        render();
+      });
+
+      main.querySelectorAll('.scan-act-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const scan = state.scans.find(x => x.id === btn.dataset.sc);
+          if (!scan) return;
+          scan.status = btn.dataset.act;
+          scan.radiologistNote = btn.dataset.act === 'confirmed'
+            ? 'تم التحقق البشري وتأكيد القراءة المبدئية.'
+            : 'تمت الإحالة لطبيب الأشعة المختص للتقييم العاجل.';
+          logEvent('محلل الصور الطبية', `تحديث حالة الصورة ${scan.id} إلى: ${btn.dataset.act === 'confirmed' ? 'مؤكدة' : 'محالة لمختص'}`);
+          saveState();
+          showToast(`تم تحديث حالة الفحص ${scan.id}`);
+          render();
+        });
+      });
+    }
+
+    // ---------- Admin: Dashboard ----------
+    function renderAdminDashboard(main) {
+      const total = state.cases.length;
+      const high = state.cases.filter(c => c.urgency === 'high').length;
+      const reviewed = state.cases.filter(c => c.status === 'reviewed').length;
+      const totalScans = state.scans.length;
+
+      main.innerHTML = `
+        <div class="space-y-6">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold text-slate-500 mb-1">إجمالي حالات الفرز</div>
+              <div class="text-3xl font-extrabold text-slate-900">${total}</div>
+              <div class="text-xs text-teal-700 font-semibold mt-1">نشط في قاعدة البيانات المحلية</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold text-slate-500 mb-1">الحالات الطارئة</div>
+              <div class="text-3xl font-extrabold text-rose-600">${high}</div>
+              <div class="text-xs text-slate-500 mt-1">تتطلب أولوية مراجعة فورية</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold text-slate-500 mb-1">الحالات المعتمدة طبياً</div>
+              <div class="text-3xl font-extrabold text-teal-700">${reviewed}</div>
+              <div class="text-xs text-slate-500 mt-1">نسبة الإنجاز: ${total ? Math.round((reviewed / total) * 100) : 0}%</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="text-xs font-bold text-slate-500 mb-1">الصور الطبية المفحوصة</div>
+              <div class="text-3xl font-extrabold text-indigo-700">${totalScans}</div>
+              <div class="text-xs text-slate-500 mt-1">عبر وحدة الرؤية الحاسوبية</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="text-base font-extrabold text-slate-900 mb-3">توزيع الحالات حسب التخصص الطبي</h3>
+              <div class="relative h-72"><canvas id="specChart"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="text-base font-extrabold text-slate-900 mb-3">توزيع مستويات الإلحاح</h3>
+              <div class="relative h-72"><canvas id="urgChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h3 class="text-base font-extrabold text-slate-900 mb-3">معدل الفحوصات الأسبوعية</h3>
+            <div class="relative h-64"><canvas id="trendChart"></canvas></div>
+          </div>
+        </div>
+      `;
+
+      const specCounts = {};
+      state.cases.forEach(c => { specCounts[c.suggestedSpecialty] = (specCounts[c.suggestedSpecialty] || 0) + 1; });
+
+      if (window.Chart) {
+        charts.push(new Chart(document.getElementById('specChart'), {
+          type: 'bar',
+          data: {
+            labels: Object.keys(specCounts),
+            datasets: [{
+              label: 'عدد الحالات',
+              data: Object.values(specCounts),
+              backgroundColor: '#0d9488',
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+          }
+        }));
+
+        charts.push(new Chart(document.getElementById('urgChart'), {
+          type: 'doughnut',
+          data: {
+            labels: ['طارئ / عاجل', 'متوسط', 'عادي'],
+            datasets: [{
+              data: [
+                state.cases.filter(c => c.urgency === 'high').length,
+                state.cases.filter(c => c.urgency === 'medium').length,
+                state.cases.filter(c => c.urgency === 'low').length
+              ],
+              backgroundColor: ['#e11d48', '#f59e0b', '#10b981']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        }));
+
+        charts.push(new Chart(document.getElementById('trendChart'), {
+          type: 'line',
+          data: {
+            labels: ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'],
+            datasets: [{
+              label: 'تحليل أعراض',
+              data: [12, 19, 15, 22, 27, 18, 14],
+              borderColor: '#0f2c59',
+              backgroundColor: 'rgba(15, 44, 89, 0.1)',
+              fill: true,
+              tension: 0.35
+            }, {
+              label: 'فحص صور طبية',
+              data: [4, 7, 6, 9, 11, 8, 5],
+              borderColor: '#0d9488',
+              backgroundColor: 'rgba(13, 148, 136, 0.08)',
+              fill: true,
+              tension: 0.35
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: { y: { beginAtZero: true } }
+          }
+        }));
+      }
+    }
+
+    // ---------- Admin: Models ----------
+    function renderAdminModels(main) {
+      main.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <h2 class="text-xl font-extrabold text-slate-900 mb-2">مؤشرات تقييم النماذج (بيانات معيارية للعرض)</h2>
+          <p class="text-sm text-slate-500 mb-5">ملخص مقارنة أداء النماذج المقترحة ضمن البحث النظري قبل الدمج مع بيانات سريرية فعلية.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead>
+                <tr class="bg-slate-900 text-white">
+                  <th class="p-3 rounded-tr-xl">الوحدة / النموذج</th>
+                  <th class="p-3">المعمارية</th>
+                  <th class="p-3">الدقة المستهدفة</th>
+                  <th class="p-3">الحساسية (Recall)</th>
+                  <th class="p-3 rounded-tl-xl">ملاحظة تشغيلية</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="p-3 font-bold">مصنّف الأعراض الأولي</td>
+                  <td class="p-3">Random Forest / XGBoost</td>
+                  <td class="p-3 font-bold text-teal-700">91.4% (تجريبي)</td>
+                  <td class="p-3">89.8%</td>
+                  <td class="p-3 text-slate-600">سريع الاستجابة ومناسب لتشغيل CPU المحلي</td>
+                </tr>
+                <tr class="bg-slate-50">
+                  <td class="p-3 font-bold">محرك فهم النصوص الطبية</td>
+                  <td class="p-3">AraBERT (Fine-tuned)</td>
+                  <td class="p-3 font-bold text-teal-700">88.6% (تجريبي)</td>
+                  <td class="p-3">87.2%</td>
+                  <td class="p-3 text-slate-600">يدعم الصياغات العربية الشائعة للأعراض</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-bold">فاحص أشعة الصدر</td>
+                  <td class="p-3">DenseNet-121 / CNN</td>
+                  <td class="p-3 font-bold text-teal-700">89.2% (تجريبي)</td>
+                  <td class="p-3">91.0%</td>
+                  <td class="p-3 text-slate-600">أولوية عالية للحساسية لتقليل السلبيات الكاذبة</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- Admin: Users, Pending Approvals & RBAC Audit ----------
+    function renderAdminAudit(main) {
+      initUsersIfMissing();
+      const pendingUsers = state.users.filter(u => u.status === 'pending');
+      const statusBadge = (st) => {
+        if (st === 'approved') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">معتمد (نشط)</span>';
+        if (st === 'pending') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">قيد الانتظار</span>';
+        if (st === 'rejected') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">مرفوض</span>';
+        return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">معطّل</span>';
+      };
+
+      const isLocked = state.lockUntil && Date.now() < state.lockUntil;
+
+      main.innerHTML = `
+        <div class="space-y-6">
+          <!-- Pending Approvals Card -->
+          <div class="bg-white rounded-2xl shadow-sm border ${pendingUsers.length ? 'border-amber-300' : 'border-slate-200'} p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-xl ${pendingUsers.length ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'} flex items-center justify-center">
+                  <i data-lucide="user-plus" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-900">طلبات الانضمام المعلّقة</h3>
+                  <p class="text-xs text-slate-500">لا يُسمح لأي مستخدم جديد بالدخول إلا بعد موافقة مدير النظام.</p>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold ${pendingUsers.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-700'}">
+                ${pendingUsers.length} طلب بانتظار المراجعة
+              </span>
+            </div>
+
+            ${pendingUsers.length === 0 ? `
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 text-center text-sm text-slate-500">
+                لا توجد طلبات انضمام معلّقة حالياً. جميع الطلبات تمت مراجعتها.
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${pendingUsers.map(u => `
+                  <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200 flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="font-extrabold text-slate-900 text-sm">${u.name}</div>
+                        <div class="text-xs text-slate-600 font-mono" dir="ltr">${u.email}</div>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-[11px] font-bold text-slate-800">${ROLE_LABELS[u.role]}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500">تاريخ الطلب: ${u.createdAt || 'الآن'}</div>
+                    <div class="flex gap-2">
+                      <button type="button" data-action="approve" data-email="${u.email}" class="admin-user-btn flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i> قبول وتفعيل
+                      </button>
+                      <button type="button" data-action="reject" data-email="${u.email}" class="admin-user-btn flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i> رفض الطلب
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- Full Users & RBAC Permissions Table -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900">إدارة جميع المستخدمين والصلاحيات (RBAC)</h3>
+                <p class="text-xs text-slate-500">تعديل الدور الوظيفي، تفعيل أو تعطيل الحسابات، ومتابعة حالة الاعتماد.</p>
+              </div>
+              ${isLocked ? `
+                <button type="button" id="unlockLoginBtn" class="py-1.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition">
+                  فك قفل شاشة الدخول المؤقت
+                </button>
+              ` : ''}
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-xs text-slate-500">
+                    <th class="py-2.5 px-3 font-bold">المستخدم</th>
+                    <th class="py-2.5 px-3 font-bold">البريد الإلكتروني</th>
+                    <th class="py-2.5 px-3 font-bold">الدور / الصلاحية</th>
+                    <th class="py-2.5 px-3 font-bold">الحالة</th>
+                    <th class="py-2.5 px-3 font-bold">إجراءات التحكم</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.users.map(u => {
+                    const isSelf = state.currentUser && state.currentUser.email === u.email;
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">${u.name}${isSelf ? ' <span class="text-[10px] text-teal-700 font-bold">(أنت)</span>' : ''}</td>
+                        <td class="py-3 px-3 text-xs font-mono text-slate-600 whitespace-nowrap" dir="ltr">${u.email}</td>
+                        <td class="py-3 px-3">
+                          <select data-email="${u.email}" ${isSelf ? 'disabled' : ''} class="admin-role-select rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 disabled:bg-slate-100 disabled:text-slate-500">
+                            ${Object.keys(ROLE_LABELS).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_LABELS[r]}</option>`).join('')}
+                          </select>
+                        </td>
+                        <td class="py-3 px-3 whitespace-nowrap">${statusBadge(u.status)}</td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                          ${isSelf ? `<span class="text-[11px] text-slate-400">محمي</span>` : `
+                            <div class="flex items-center gap-1.5">
+                              ${u.status !== 'approved' ? `<button type="button" data-action="approve" data-email="${u.email}" class="admin-user-btn py-1 px-2.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold">تفعيل</button>` : ''}
+                              ${u.status === 'approved' ? `<button type="button" data-action="disable" data-email="${u.email}" class="admin-user-btn py-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold">تعطيل</button>` : ''}
+                              ${u.status === 'pending' ? `<button type="button" data-action="reject" data-email="${u.email}" class="admin-user-btn py-1 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold">رفض</button>` : ''}
+                            </div>
+                          `}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- RBAC Reference & Audit Log -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+              <h3 class="text-lg font-extrabold text-slate-900 mb-3">الأدوار والصلاحيات المعتمدة (RBAC)</h3>
+              <ul class="space-y-2.5 text-sm">
+                <li class="p-3 rounded-xl bg-slate-50 border border-slate-100"><strong>المريض / المستخدم:</strong> إدخال الأعراض، فحص الصور المبدئي، وعرض سجله الشخصي فقط.</li>
+                <li class="p-3 rounded-xl bg-slate-50 border border-slate-100"><strong>الطبيب المراجع:</strong> عرض حالات الفرز، تعديل التخصص، وإضافة الملاحظات السريرية.</li>
+                <li class="p-3 rounded-xl bg-slate-50 border border-slate-100"><strong>محلل الصور الطبية:</strong> ضبط عتبة الثقة وتأكيد أو إحالة الفحوصات التصويرية.</li>
+                <li class="p-3 rounded-xl bg-slate-50 border border-slate-100"><strong>مدير النظام:</strong> قبول/رفض المستخدمين الجدد، تعديل الصلاحيات، وتعطيل الحسابات ومراقبة سجل التدقيق.</li>
+              </ul>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+              <h3 class="text-lg font-extrabold text-slate-900 mb-3">سجل التدقيق الزمني (Audit Log)</h3>
+              <div class="space-y-2 max-h-80 overflow-y-auto scrollbar-thin">
+                ${state.auditLog.map(l => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-start gap-3">
+                    <span class="font-bold text-teal-700 shrink-0">${l.time}</span>
+                    <div><strong class="text-slate-900">${l.actor}:</strong> <span class="text-slate-700">${l.action}</span></div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Wire approve / reject / disable buttons
+      main.querySelectorAll('.admin-user-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetEmail = btn.dataset.email;
+          const action = btn.dataset.action;
+          const u = state.users.find(x => x.email === targetEmail);
+          if (!u) return;
+          if (action === 'approve') {
+            u.status = 'approved';
+            logEvent(state.currentUser.name, `اعتماد وتفعيل حساب: ${u.name} (${ROLE_LABELS[u.role]})`);
+            showToast(`تم اعتماد حساب ${u.name} بنجاح`);
+          } else if (action === 'reject') {
+            u.status = 'rejected';
+            logEvent(state.currentUser.name, `رفض طلب انضمام: ${u.name} (${u.email})`);
+            showToast(`تم رفض طلب ${u.name}`, 'error');
+          } else if (action === 'disable') {
+            u.status = 'disabled';
+            logEvent(state.currentUser.name, `تعطيل حساب: ${u.name} (${u.email})`);
+            showToast(`تم تعطيل حساب ${u.name}`, 'info');
+          }
+          saveState();
+          render();
+        });
+      });
+
+      // Wire role dropdown changes
+      main.querySelectorAll('.admin-role-select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const targetEmail = sel.dataset.email;
+          const newRole = sel.value;
+          const u = state.users.find(x => x.email === targetEmail);
+          if (!u || !ROLE_LABELS[newRole]) return;
+          const oldRoleLabel = ROLE_LABELS[u.role];
+          u.role = newRole;
+          logEvent(state.currentUser.name, `تغيير صلاحية ${u.name} من (${oldRoleLabel}) إلى (${ROLE_LABELS[newRole]})`);
+          saveState();
+          showToast(`تم تحديث دور ${u.name} إلى ${ROLE_LABELS[newRole]}`);
+          render();
+        });
+      });
+
+      const unlockBtn = document.getElementById('unlockLoginBtn');
+      if (unlockBtn) {
+        unlockBtn.addEventListener('click', () => {
+          state.lockUntil = null;
+          state.failedAttempts = 0;
+          logEvent(state.currentUser.name, 'فك القفل المؤقت لشاشة تسجيل الدخول');
+          saveState();
+          showToast('تم فك قفل تسجيل الدخول');
+          render();
+        });
+      }
+    }
+
+    // ---------- Event Wiring ----------
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      if (state.currentUser) {
+        logEvent('المصادقة', `تسجيل خروج: ${state.currentUser.name}`);
+      }
+      state.currentUser = null;
+      saveState();
+      render();
+      showToast('تم تسجيل الخروج بأمان', 'info');
+    });
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      state = getDefaultState();
+      saveState();
+      render();
+      showToast('تمت إعادة تعيين البيانات التجريبية بنجاح');
+    });
+
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    render();
+  </script>
+</body>
+</html>
